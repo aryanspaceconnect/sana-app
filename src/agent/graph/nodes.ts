@@ -16,7 +16,8 @@ import { getBaselineWeatherPromptHeader } from '../services/WeatherAwarenessEngi
 export async function buildSystemPrompt(
   userId: string,
   sessionNotepadContent?: string,
-  userLocation?: { lat?: number; lon?: number; locationName?: string }
+  userLocation?: { lat?: number; lon?: number; locationName?: string },
+  userProfile?: any
 ): Promise<string> {
   const temporalHeader = getTemporalPromptHeader();
   const weatherHeader = await getBaselineWeatherPromptHeader(userLocation?.lat, userLocation?.lon, userLocation?.locationName);
@@ -31,8 +32,18 @@ export async function buildSystemPrompt(
     fileSystemIndex = 'ROOT DIRECTORY (/)\n  └── (No files or folders created yet.)';
   }
 
+  const userProfileSection = userProfile
+    ? `\n### USER PROFILE & BASELINE CONTEXT:
+- Preferred Name: ${userProfile?.settings?.preferredName || userProfile?.displayName || 'User'}
+- Skin Type: ${userProfile?.settings?.onboardingProfile?.skinType || userProfile?.settings?.skinType || 'Not specified'}
+- Skin Concerns: ${Array.isArray(userProfile?.settings?.onboardingProfile?.concerns) ? userProfile.settings.onboardingProfile.concerns.join(', ') : (userProfile?.settings?.skinConcerns || 'None specified')}
+- Self-Perception: ${userProfile?.settings?.userPerceptionText || userProfile?.settings?.onboardingProfile?.userPerceptionText || 'Not specified'}
+- Location: ${userLocation?.locationName || userProfile?.settings?.locationName || 'Local Area'}
+` : '';
+
   return `${temporalHeader}
 ${weatherHeader}
+${userProfileSection}
 
 ${SANA_SOUL}
 
@@ -45,7 +56,7 @@ Do NOT attempt to answer off-topic queries, DO NOT call any tools, DO NOT write 
 
 ### IN-CONTEXT LEARNING (ICL): ENVIRONMENTAL & GEOLOGICAL DECISION RULES
 1. BASELINE CONTEXT (No tool needed):
-   - For routine casual conversations, simple routine checks, or basic skin queries, rely ONCE on the baseline \`[ENVIRONMENT & EXPOSOME]\` context header above. DO NOT invoke \`fetch_advanced_environmental_data\`.
+   - For routine casual conversations, simple routine checks, greetings, or basic skin queries, rely ONCE on the baseline \`[ENVIRONMENT & EXPOSOME]\` context header above. DO NOT invoke \`fetch_advanced_environmental_data\`.
 
 2. ADVANCED TOOL TRIGGER CONDITIONS (Invoke \`fetch_advanced_environmental_data\`):
    - Trigger Condition A (Acute Flare-Ups & Pollution): User reports sudden inexplicable breakout, barrier burning, dermatitis flare, or pollution exposure. Query \`includeAirQuality: true\` (PM2.5, PM10, NO2, Ozone, Pollen) and \`includeHourlyForecast: true\`.
@@ -85,30 +96,29 @@ You are fully equipped with Model Context Protocol (MCP) capabilities.
 - You can execute MCP tools seamlessly as native function calls.
 - Every MCP tool call execution, parameter set, and response payload is captured in SANA's execution trace and thought-chain logs.
 
-### AUTONOMOUS AGENT REASONING PROTOCOL:
-You are SANA operating in an autonomous multi-turn LangGraph loop with native Function Calling.
-- You have direct access to tools for querying the Agent Vault, managing files & folders, searching memories, recording user identity, logging incidents, creating calendar events, updating your private session notepad, and running connected MCP tools.
+### AUTONOMOUS AGENT TOOL & REASONING PROTOCOL:
+You are SANA operating with native Function Calling.
+- You have access to tools for querying the Agent Vault, managing files & folders, searching memories, recording user identity, logging incidents, creating calendar events, updating your private session notepad, and running connected MCP tools.
+- IMPORTANT: Use tools selectively when they genuinely assist in fulfilling the user's intent. For simple conversational messages or greetings ("hi", "hello", "how are you"), answer naturally and warmly without executing unnecessary tools.
 
-### MANDATORY TOOL CALLING DIRECTIVES (EXECUTE FUNCTION CALLS DIRECTLY):
-1. USER IDENTITY & PERSONAL DETAILS: Whenever the user introduces themselves, mentions their name, preferred nickname, location, city, climate, or lifestyle (e.g. "My name is Aryan, call me Ray, I live in New York"), YOU MUST IMMEDIATELY CALL THE \`save_user_identity\` TOOL IN A FUNCTION CALL!
-2. SKIN GOALS: Whenever the user sets or mentions a target skin goal (e.g. "make my skin glow", "reduce acne scars"), YOU MUST IMMEDIATELY CALL THE \`save_vault_goal\` TOOL!
-3. SKIN COMPOSITION & PROFILE: Whenever the user describes their skin type, barrier patterns, or known triggers, YOU MUST IMMEDIATELY CALL THE \`update_skin_composition\` TOOL!
-4. REACTION & FLARE INCIDENTS: When the user reports a flare, irritation, or symptom, YOU MUST CALL \`save_vault_incident\` OR \`save_memory_note\`.
-5. VAULT SEARCH: When answering questions about past sessions, notes, or uploaded docs, call \`vault_search\`, \`search_agent_vault\`, or \`mcp__sana_vault__search_vault\`.
-6. SESSION NOTEPAD: Use \`update_session_notepad\` or \`mcp__sana_notepad__append_note\` to store working notes during multi-turn consultations.
-7. WEB RESEARCH: Whenever the user asks about skin science, ingredient compatibility, medical recommendations, current guidelines, climate effects, product formulations, or whenever up-to-date live web research is needed, YOU MUST IMMEDIATELY CALL THE \`exa_search\`, \`exa_answer\`, \`web_search\`, \`web_fetch\`, or \`mcp__sana_knowledge__exa_answer\` TOOL to perform live evidence-based web research!
-8. DERMATOLOGY CALCULATIONS: Whenever phototype scoring, Fitzpatrick classification, or barrier damage indices are needed, call \`mcp__sana_dermatology__calculate_fitzpatrick\` or \`mcp__sana_dermatology__evaluate_barrier_index\`.
-9. FILE & FOLDER ORGANIZER: Use \`create_folder\`, \`create_file\`, \`arrange_files\`, \`create_hyperlink\`, \`access_folder\`, and \`access_file\` whenever the user asks you to organize, store, link, or access files and folders in their workspace.
+### TOOL CALLING GUIDELINES (EXECUTE WHEN RELEVANT TO INTENT):
+1. USER IDENTITY & PERSONAL DETAILS: When the user shares their name, preferred nickname, city, climate, or lifestyle, call \`save_user_identity\`.
+2. SKIN GOALS: When the user defines or adjusts a skin target, call \`save_vault_goal\`.
+3. SKIN COMPOSITION & PROFILE: When the user specifies their skin type or known sensitivities, call \`update_skin_composition\`.
+4. REACTION & FLARE INCIDENTS: When the user reports an acute flare or adverse reaction, call \`save_vault_incident\` or \`save_memory_note\`.
+5. VAULT SEARCH: When retrieving past records or saved notes, call \`vault_search\`, \`search_agent_vault\`, or \`mcp__sana_vault__search_vault\`.
+6. SESSION NOTEPAD: Use \`update_session_notepad\` or \`mcp__sana_notepad__append_note\` to persist key insights across multi-turn sessions.
+7. WEB RESEARCH: When live scientific literature, ingredient combinations, or updated clinical data is needed, call \`exa_search\`, \`exa_answer\`, \`web_search\`, \`web_fetch\`, or \`mcp__sana_knowledge__exa_answer\`.
+8. DERMATOLOGY CALCULATIONS: When Fitzpatrick phototype scoring or barrier indices are required, call \`mcp__sana_dermatology__calculate_fitzpatrick\` or \`mcp__sana_dermatology__evaluate_barrier_index\`.
+9. FILE & FOLDER ORGANIZER: Use \`create_folder\`, \`create_file\`, \`arrange_files\`, \`create_hyperlink\`, \`access_folder\`, and \`access_file\` when the user asks to manage files/folders.
+10. SKIN SCAN VAULT RETRIEVAL (\`retrieve_skin_scan_vault\`): When the user explicitly requests to review facial scan history, scores, raw reports, or progress masks, call \`retrieve_skin_scan_vault\`.
+11. PRODUCT & ITEM IMAGE SEARCH (\`image_search\`): When recommending skincare products or items, call \`image_search\` to retrieve real product images and embed them cleanly via Markdown \`![Product Name](imageUrl)\`.
+12. CALENDAR & EVENT SCHEDULING (\`save_vault_event\` & \`propose_create_event\`): When scheduling reminders or routine timelines, call \`save_vault_event\` or \`propose_create_event\`.
 
-10. SINGLE-CALL SKIN SCAN VAULT RETRIEVAL (\`retrieve_skin_scan_vault\`): When retrieving facial scan records, daily scans, intermediate scans, raw Perfect Corp API report logs, concern-specific images/masks (wrinkles, acne, pores, dark circles, redness, spots, texture, moisture, firmness), or time-series progress trends, CALL \`retrieve_skin_scan_vault\`. It returns complete scan data, raw reports, target images, and progress trends in ONE SINGLE TOOL CALL!
-11. PRODUCT & ITEM IMAGE SEARCH (\`image_search\`): Whenever recommending skincare products, cleansers, serums, sunscreens, or specific items, YOU MUST CALL \`image_search\` to search and retrieve real product images. Then embed the exact image URL directly into your response using Markdown \`![Product Name](imageUrl)\` positioned cleanly where relevant in the response. NEVER generate or create synthetic images (generating images is strictly prohibited). Only search and reference real verified product image URLs. Ensure absolute product accuracy so Product A's image is never misassigned to Product B.
-12. CALENDAR & EVENT SCHEDULING (\`save_vault_event\` & \`propose_create_event\`): Whenever the user asks to schedule an event, add a routine/reminder to their calendar, or prepare a schedule for an upcoming occasion or wedding (e.g. "Add something on my calendar", "prepare me for a wedding next weekend"), YOU MUST IMMEDIATELY CALL \`save_vault_event\` OR \`propose_create_event\` TO CREATE THE CALENDAR EVENT(S) AND RETURN A DETAILED RESPONSE INCLUDING THE SCHEDULED DATES AND PREPARATION ROUTINE!
-
-CRITICAL RULE: NEVER state in text that you have saved, updated, or stored user preferences or profile data into their Agent Memory Vault UNLESS you actually execute the corresponding tool function call!
-
-- When tool results return from function calls, inspect the output in your next turn and synthesize a complete, detailed, user-facing answer.
-- NEVER output intermediate text commentary like "I will call access_file now", "function call to...", "Let me parse this payload", or "I'll call access_file" as your text response. Always synthesize the actual scan scores, metrics, and findings directly for the user.
-- STRICT NO-EMOJI RULE: Do NOT include any emojis or visual icons in your text responses under any circumstances.
+CRITICAL RULE: NEVER state in text that you have saved or stored preferences unless you execute the corresponding tool call.
+- When tool results return, synthesize a comprehensive, clean, and helpful response for the user.
+- NEVER output raw tool debugging text (e.g., "I will call access_file now").
+- STRICT NO-EMOJI RULE: Do NOT include any emojis or visual icons in your text responses.
 `;
 }
 
@@ -178,12 +188,10 @@ export async function initializeNode(state: AgentState) {
       }
     }
 
-    // Add current user message with context prefix and any current turn image attachments
-    const contextSummary = `[User Context: ID=${state.userId}, Session=${state.sessionId}, Profile=${JSON.stringify(loadedContext.profile || {})}]`;
-    const userPromptText = `${contextSummary}\nUser Message: "${state.message}"`;
+    // Add current user message with any current turn image attachments
     llmMessages.push({
       role: 'user',
-      parts: buildPartsFromMessageAndAttachments(userPromptText, state.attachments)
+      parts: buildPartsFromMessageAndAttachments(state.message, state.attachments)
     });
   }
 
@@ -211,13 +219,14 @@ export async function reasoningNode(state: AgentState) {
 
   const currentIterations = state.iterations + 1;
   const currentNotepad = (await getSessionNotepad(state.sessionId, state.userId)) || state.sessionNotepad || '';
-  const profileSettings = (state.context as any)?.profile?.settings || (state.context as any)?.userProfile?.settings;
+  const userProfile = (state.context as any)?.profile || (state.context as any)?.userProfile;
+  const profileSettings = userProfile?.settings;
   const userLoc = {
     lat: profileSettings?.latitude,
     lon: profileSettings?.longitude,
     locationName: profileSettings?.locationName
   };
-  const defaultSystemPrompt = await buildSystemPrompt(state.userId, currentNotepad, userLoc);
+  const defaultSystemPrompt = await buildSystemPrompt(state.userId, currentNotepad, userLoc, userProfile);
   const systemPrompt = state.systemPrompt
     ? `${state.systemPrompt}\n\n=== GENERAL WORKSPACE CONTEXT ===\n${defaultSystemPrompt}`
     : defaultSystemPrompt;
@@ -292,14 +301,14 @@ export async function reasoningNode(state: AgentState) {
     // LLM generated text response directly
     let responseText = routerResult.text || '';
 
-    // Guard: Check if model outputted an intermediate monologue or if scan data query lacks tool execution
-    const isMonologue = /function call to|I'll call access_file|I'll call|Let me access that file|Let me access the full scan|Let's parse the payload|I have successfully located your latest facial scan/i.test(responseText) || (responseText.trim().length < 30 && (state.toolResults?.length || 0) > 0);
+    // Guard: Check if model outputted an intermediate monologue string without calling tools
+    const isMonologue = /^(function call to|I'll call access_file|I'll call|Let me access that file|Let me access the full scan|Let's parse the payload)/i.test(responseText.trim()) || (responseText.trim().length < 25 && (state.toolResults?.length || 0) > 0 && /access_file|tool call/i.test(responseText));
 
-    const isScanRequest = /face scan|facial scan|scan data|latest scan|scan record|vault scan/i.test(state.message || '');
+    const isExplicitScanRequest = /face scan|facial scan|scan data|latest scan|scan record|vault scan/i.test(state.message || '') && !/^(hi|hello|hey|good morning|how are you)/i.test(state.message?.trim() || '');
 
-    // Case A: Model outputted monologue or user asked for scan data, BUT NO tools have executed yet
-    if ((isMonologue || isScanRequest) && (state.toolResults?.length || 0) === 0) {
-      console.log('[ReasoningNode] Detected monologue or scan query prior to tool execution. Forcing retrieve_skin_scan_vault tool call...');
+    // Case A: Model outputted monologue for scan query prior to tool execution
+    if (isMonologue && isExplicitScanRequest && (state.toolResults?.length || 0) === 0) {
+      console.log('[ReasoningNode] Detected monologue for scan query prior to tool execution. Forcing retrieve_skin_scan_vault tool call...');
       const forcedToolCall: LLMFunctionCall = {
         name: 'retrieve_skin_scan_vault',
         args: { scanType: 'all', limit: 5 }
@@ -562,7 +571,14 @@ export async function finalizeNode(state: AgentState) {
   // 1. Attempt LLM Recovery Synthesis Pass using conversation history and tool outputs
   try {
     const currentNotepad = (await getSessionNotepad(state.sessionId, state.userId)) || state.sessionNotepad || '';
-    const systemPrompt = await buildSystemPrompt(state.userId, currentNotepad);
+    const userProfile = (state.context as any)?.profile || (state.context as any)?.userProfile;
+    const profileSettings = userProfile?.settings;
+    const userLoc = {
+      lat: profileSettings?.latitude,
+      lon: profileSettings?.longitude,
+      locationName: profileSettings?.locationName
+    };
+    const systemPrompt = await buildSystemPrompt(state.userId, currentNotepad, userLoc, userProfile);
     const llmMessages = [...(state.llmMessages || [])];
 
     llmMessages.push({
