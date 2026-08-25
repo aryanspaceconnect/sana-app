@@ -2,7 +2,7 @@ import { getUniversalNotepad } from "../universalNotepad.js";
 import { fetchAdvancedEnvironmentalData } from "./WeatherAwarenessEngine.js";
 import { getPastScansForUser, db, sanitizeForFirestore } from "../../lib/firebase.js";
 import { doc, getDoc, setDoc, addDoc, collection, serverTimestamp } from "firebase/firestore";
-import { generateContentWithRouter } from "../llmRouter.js";
+import { generateContentWithRouter, LLMRequestPriority } from "../llmRouter.js";
 
 export interface CompanionSignalResponse {
   id: string;
@@ -570,7 +570,8 @@ Generate 2 to 3 concise lines (each under 80 chars, absolute max 90). JSON array
       contents: promptContent,
       systemInstruction,
       temperature: 0.65,
-      responseMimeType: "application/json"
+      responseMimeType: "application/json",
+      priority: LLMRequestPriority.BACKGROUND
     });
 
     const responseText = routerResult.text || '';

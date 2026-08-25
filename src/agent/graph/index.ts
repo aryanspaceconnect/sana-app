@@ -1,12 +1,13 @@
 import { sanaGraph } from './graph.js';
 import { AgentRunParams, AgentRunResult, PassOn } from '../types.js';
 import { AgentMemoryService, AgentChatMessage } from '../../services/AgentMemoryService.js';
+import { AgentCheckpointService } from '../services/AgentCheckpointService.js';
 import { AgentState } from './state.js';
 
 export async function runSanaAgentGraph(params: AgentRunParams): Promise<AgentRunResult> {
   const sessionId = params.sessionId || `session_${Date.now()}`;
 
-  const initialState: AgentState = {
+  const baseState: AgentState = {
     userId: params.userId,
     sessionId,
     message: params.message,
@@ -26,6 +27,9 @@ export async function runSanaAgentGraph(params: AgentRunParams): Promise<AgentRu
     onProgress: params.onProgress,
     systemPrompt: params.systemPrompt
   };
+
+  // Restore prior state checkpoint if session was interrupted or retried mid-turn
+  const initialState = AgentCheckpointService.restoreStateFromCheckpoint(baseState);
 
   const config = { configurable: { thread_id: sessionId } };
 
@@ -91,6 +95,8 @@ export async function runSanaAgentGraph(params: AgentRunParams): Promise<AgentRu
     });
 
     await AgentMemoryService.saveChatSession(params.userId, sessionId, chatMessages);
+    // Clear checkpoint upon successful completion of the turn
+    AgentCheckpointService.clearCheckpoint(sessionId);
   } catch (err) {
     console.warn('[LangGraph] Error saving chat session to Application Database:', err);
   }

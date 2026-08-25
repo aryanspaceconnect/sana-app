@@ -4,7 +4,8 @@ import { SANA_SOUL, SANA_HARD_CONSTRAINTS, SANA_APP_MAP } from '../soul.js';
 import { SANA_TOOL_REGISTRY } from '../tools.js';
 import { loadContextForAgent } from '../workspace.js';
 import { PassOnSchema, PassOn, ToolResult } from '../types.js';
-import { generateContentWithRouter, LLMFunctionCall, AllModelsExhaustedError } from '../llmRouter.js';
+import { generateContentWithRouter, LLMFunctionCall, AllModelsExhaustedError, LLMRequestPriority } from '../llmRouter.js';
+import { AgentCheckpointService } from '../services/AgentCheckpointService.js';
 import { getGeminiToolDeclarations, findToolByName, refreshMcpToolsCache } from '../geminiTools.js';
 import { getSessionNotepad } from '../sessionNotepad.js';
 import { getVaultFileSystemIndex } from '../agentVault.js';
@@ -186,7 +187,7 @@ export async function initializeNode(state: AgentState) {
     });
   }
 
-  return {
+  const updatedState = {
     context: {
       ...state.context,
       ...loadedContext
@@ -195,6 +196,8 @@ export async function initializeNode(state: AgentState) {
     llmMessages,
     status: 'thinking'
   };
+  AgentCheckpointService.saveCheckpoint({ ...state, ...updatedState }, 0);
+  return updatedState;
 }
 
 export async function reasoningNode(state: AgentState) {
@@ -231,7 +234,8 @@ export async function reasoningNode(state: AgentState) {
       tools: toolsDeclarations,
       systemInstruction: systemPrompt,
       temperature: 0.3,
-      includeThoughts: true
+      includeThoughts: true,
+      priority: LLMRequestPriority.CRITICAL_INTERACTIVE
     });
 
     // Construct PassOn trace step from thoughts or model reasoning
@@ -274,13 +278,15 @@ export async function reasoningNode(state: AgentState) {
         });
       }
 
-      return {
+      const returnState = {
         pendingFunctionCalls: routerResult.functionCalls,
         passOnTrace: [...(state.passOnTrace || []), traceStep],
         llmMessages,
         status: 'calling_tools',
         iterations: currentIterations
       };
+      AgentCheckpointService.saveCheckpoint({ ...state, ...returnState }, currentIterations);
+      return returnState;
     }
 
     // LLM generated text response directly
@@ -299,13 +305,15 @@ export async function reasoningNode(state: AgentState) {
         args: { scanType: 'all', limit: 5 }
       };
 
-      return {
+      const forcedState = {
         pendingFunctionCalls: [forcedToolCall],
         passOnTrace: [...(state.passOnTrace || []), traceStep],
         llmMessages,
         status: 'calling_tools',
         iterations: currentIterations
       };
+      AgentCheckpointService.saveCheckpoint({ ...state, ...forcedState }, currentIterations);
+      return forcedState;
     }
 
     // Case B: Model outputted monologue AFTER tools have executed -> Trigger synthesis pass
@@ -326,7 +334,8 @@ export async function reasoningNode(state: AgentState) {
           contents: synthesisMessages,
           systemInstruction: systemPrompt,
           temperature: 0.3,
-          includeThoughts: true
+          includeThoughts: true,
+          priority: LLMRequestPriority.CRITICAL_INTERACTIVE
         });
 
         if (synthesisResult.text && synthesisResult.text.trim().length > 0) {
@@ -342,7 +351,7 @@ export async function reasoningNode(state: AgentState) {
       parts: [{ text: responseText }]
     });
 
-    return {
+    const doneState = {
       pendingFunctionCalls: [],
       passOnTrace: [...(state.passOnTrace || []), traceStep],
       finalText: responseText,
@@ -350,6 +359,8 @@ export async function reasoningNode(state: AgentState) {
       status: 'done',
       iterations: currentIterations
     };
+    AgentCheckpointService.saveCheckpoint({ ...state, ...doneState }, currentIterations);
+    return doneState;
 
   } catch (err: any) {
     console.error('[ReasoningNode] Gemini router error across all models:', err?.message || err);
@@ -475,21 +486,25 @@ export async function toolsNode(state: AgentState) {
     parts: toolResponseParts
   });
 
-  return {
+  const toolsState = {
     pendingFunctionCalls: [],
     toolResults: newToolResults,
     llmMessages,
     actionProposal: generatedProposal || state.actionProposal,
     status: generatedProposal ? 'need_approval' : 'thinking'
   };
+  AgentCheckpointService.saveCheckpoint({ ...state, ...toolsState }, state.iterations);
+  return toolsState;
 }
 
 export async function approvalNode(state: AgentState) {
   const proposal = state.actionProposal;
-  return {
+  const approvalState = {
     actionProposal: proposal || null,
     finalText: state.finalText || `I have prepared an action proposal: ${proposal?.title || 'User confirmation required'}. Please review and confirm to proceed.`
   };
+  AgentCheckpointService.saveCheckpoint({ ...state, ...approvalState }, state.iterations);
+  return approvalState;
 }
 
 export async function scanMeasureNode(state: AgentState) {
@@ -525,10 +540,12 @@ export async function scanRespondNode(state: AgentState) {
   const analysis = (state.context as any).scanAnalysis || 'Skin scan assessment completed.';
   const finalResponse = `Skin Scan & Measurement Analysis:\n\n${analysis}\n\nRecommended Guidance:\nMaintain hydration with pH-balanced (5.5) lipid ceramide moisturizer and apply SPF 30+ UV protection.`;
 
-  return {
+  const doneScanState = {
     finalText: finalResponse,
     status: 'done'
   };
+  AgentCheckpointService.saveCheckpoint({ ...state, ...doneScanState }, state.iterations);
+  return doneScanState;
 }
 
 export async function finalizeNode(state: AgentState) {
@@ -558,7 +575,8 @@ export async function finalizeNode(state: AgentState) {
     const recoveryResult = await generateContentWithRouter({
       contents: llmMessages,
       systemInstruction: systemPrompt,
-      temperature: 0.3
+      temperature: 0.3,
+      priority: LLMRequestPriority.CRITICAL_INTERACTIVE
     });
 
     if (recoveryResult.text && recoveryResult.text.trim().length > 0) {
