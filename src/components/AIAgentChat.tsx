@@ -1006,7 +1006,7 @@ export const AIAgentChat: React.FC<AIAgentChatProps> = ({
   ];
 
   return (
-    <div className="w-full flex-1 min-h-0 flex flex-col pt-1 pb-24 px-4 overflow-hidden relative">
+    <div className="w-full h-full flex flex-col pt-1 px-3 sm:px-4 overflow-hidden relative">
       {/* Minimal Top Header Bar: Side Panel Toggle & New Chat Action */}
       <div className="flex items-center justify-between py-2 px-1 shrink-0 mb-1">
         {/* Left Side Header Actions: History Panel Toggle & New Chat Button */}
@@ -1079,23 +1079,8 @@ export const AIAgentChat: React.FC<AIAgentChatProps> = ({
           </motion.div>
         )}
 
-        <div ref={chatEndRef} className="h-1 shrink-0" />
+        <div ref={chatEndRef} className="h-2 shrink-0" />
       </div>
-
-      {/* Quick Suggestion Chips - Minimal Options for active chats */}
-      {messages.length > 0 && messages.length < 3 && (
-        <div className="flex items-center space-x-2 overflow-x-auto no-scrollbar py-1 px-1 shrink-0 opacity-90 hover:opacity-100 transition-opacity">
-          {suggestionChips.map((chip, i) => (
-            <button
-              key={i}
-              onClick={() => handleSendMessage(chip)}
-              className="px-3 py-1.5 rounded-xl bg-slate-100/60 hover:bg-slate-100 text-[11.5px] text-slate-600 hover:text-slate-900 font-medium whitespace-nowrap border border-slate-200/40 transition-colors cursor-pointer shrink-0 shadow-none"
-            >
-              {chip}
-            </button>
-          ))}
-        </div>
-      )}
 
       {/* Hidden File Inputs for Document and Image Ingestion */}
       <input
@@ -1115,14 +1100,30 @@ export const AIAgentChat: React.FC<AIAgentChatProps> = ({
         className="hidden"
       />
 
-      {/* Chat Input Bar - Squaricle Design */}
-      <div className="pt-2 px-1 shrink-0 flex justify-center w-full">
+      {/* Bottom Input & Action Dock - Positioned strictly above the floating navigation pill */}
+      <div className="shrink-0 w-full pt-1.5 pb-[78px] sm:pb-[84px] px-1 flex flex-col items-center justify-center z-20 pointer-events-auto">
+        {/* Quick Suggestion Chips - Minimal Options for active chats */}
+        {messages.length > 0 && messages.length < 3 && (
+          <div className="w-full max-w-[500px] flex items-center space-x-2 overflow-x-auto no-scrollbar py-1 mb-2 opacity-90 hover:opacity-100 transition-opacity">
+            {suggestionChips.map((chip, i) => (
+              <button
+                key={i}
+                onClick={() => handleSendMessage(chip)}
+                className="px-3 py-1.5 rounded-xl bg-slate-100/70 hover:bg-slate-200/80 text-[11.5px] text-slate-700 hover:text-slate-900 font-medium whitespace-nowrap border border-slate-200/60 transition-colors cursor-pointer shrink-0 shadow-2xs"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Chat Input Bar - Squaricle Design with optimal width */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             handleSendMessage();
           }}
-          className="w-full max-w-[84%] sm:max-w-[380px] flex flex-col p-1.5 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-md transition-all duration-300 focus-within:ring-2 focus-within:ring-[#1a1c1e]/15 focus-within:border-[#1a1c1e]/50 focus-within:shadow-lg"
+          className="w-full max-w-[500px] flex flex-col p-1.5 rounded-2xl bg-white/95 backdrop-blur-xl border border-slate-200/90 shadow-[0_4px_20px_rgba(0,0,0,0.08)] transition-all duration-300 focus-within:ring-2 focus-within:ring-[#1a1c1e]/15 focus-within:border-[#1a1c1e]/50 focus-within:shadow-lg"
         >
           {/* Selected Attachments Preview Shelf */}
           {selectedAttachments.length > 0 && (

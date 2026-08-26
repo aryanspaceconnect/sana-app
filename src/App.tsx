@@ -483,7 +483,7 @@ export default function App() {
   }
 
   return (
-    <div className="w-full h-screen h-[100dvh] max-h-screen bg-[#f8f9fb] flex flex-col font-sans text-[#121316] select-none antialiased relative overflow-hidden">
+    <div className="w-full h-[100dvh] bg-[#f8f9fb] flex flex-col font-sans text-[#121316] select-none antialiased relative overflow-hidden">
       {/* Header Bar */}
       <Header
         userProfile={userProfile}
